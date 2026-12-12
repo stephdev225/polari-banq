@@ -8,21 +8,24 @@ import { fmt, fmtDateTime } from "@/lib/format";
 
 const STATUT = { depose: ["Déposé", "ok"], en_attente: ["En attente", "warn"], annule: ["Annulé", ""], refuse: ["Refusé", "ko"] };
 
-export default function InteracClient({ comptes, contacts, envoyes, recus, deInit, ongletInit }) {
+export default function InteracClient({ comptes, contacts, envoyes, recus, deInit, ongletInit, demandes = [], uid }) {
   const aAccepter = recus.filter((t) => t.statut === "en_attente");
-  const [onglet, setOnglet] = useState(ongletInit || (aAccepter.length ? "recus" : "envoyer"));
+  const aPayer = demandes.filter((d) => d.destinataire_id === uid && d.statut === "en_attente");
+  const [onglet, setOnglet] = useState(ongletInit || (aAccepter.length ? "recus" : aPayer.length ? "demandes" : "envoyer"));
   const ONGLETS = [
     ["envoyer", "Envoyer"],
+    ["demandes", `Demander${aPayer.length ? ` (${aPayer.length})` : ""}`],
     ["recus", `Reçus${aAccepter.length ? ` (${aAccepter.length})` : ""}`],
     ["envoyes", "Envoyés"],
     ["contacts", "Contacts"],
   ];
   return (
     <div className="stack">
-      <div className="tabs" role="tablist" style={{ maxWidth: 560 }}>
+      <div className="tabs" role="tablist" style={{ maxWidth: 680 }}>
         {ONGLETS.map(([k, l]) => <button key={k} role="tab" aria-selected={onglet === k} className={onglet === k ? "on" : ""} onClick={() => setOnglet(k)}>{l}</button>)}
       </div>
       {onglet === "envoyer" && <Envoyer comptes={comptes} contacts={contacts} deInit={deInit} />}
+      {onglet === "demandes" && <Demandes comptes={comptes} contacts={contacts} demandes={demandes} uid={uid} />}
       {onglet === "recus" && <Recus recus={recus} comptes={comptes} />}
       {onglet === "envoyes" && <Envoyes envoyes={envoyes} />}
       {onglet === "contacts" && <Contacts contacts={contacts} />}
@@ -243,5 +246,109 @@ function Contacts({ contacts }) {
         )}
       </Modal>
     </section>
+  );
+}
+
+const STATUT_D = { en_attente: ["En attente", "warn"], payee: ["Payée", "ok"], refusee: ["Refusée", "ko"], annulee: ["Annulée", ""] };
+
+function Demandes({ comptes, contacts, demandes, uid }) {
+  const [vers, setVers] = useState(comptes[0]?.id || "");
+  const [contactId, setContactId] = useState(contacts[0]?.id || "nouveau");
+  const [nom, setNom] = useState("");
+  const [courriel, setCourriel] = useState("");
+  const [montant, setMontant] = useState("");
+  const [message, setMessage] = useState("");
+  const [payer, setPayer] = useState(null);
+  const [de, setDe] = useState(comptes[0]?.id || "");
+  const { run, loading } = useRpc();
+
+  const c = contacts.find((x) => x.id === contactId);
+  const dest = c ? { nom: c.nom, courriel: c.courriel } : { nom: nom.trim(), courriel: courriel.trim().toLowerCase() };
+  const m = parseMoney(montant);
+  const erreur = !dest.nom || !/^\S+@\S+\.\S+$/.test(dest.courriel) ? "Indiquez le nom et un courriel valide." : m > 3000 ? "Maximum 3 000 $ par demande." : null;
+  const recues = demandes.filter((d) => d.destinataire_id === uid);
+  const envoyees = demandes.filter((d) => d.demandeur_id === uid);
+
+  const demander = async (e) => {
+    e.preventDefault();
+    if (erreur || m <= 0) return;
+    const { data } = await run("demander_argent", { p_vers: vers, p_courriel: dest.courriel, p_nom: dest.nom, p_montant: m, p_message: message || null },
+      { success: (d) => d.polari ? `Demande de ${fmt(m)} envoyée à ${dest.nom}` : `Demande enregistrée — ${dest.nom} la verra en ouvrant un compte Polari avec ${dest.courriel}` });
+    if (data) { setMontant(""); setMessage(""); setNom(""); setCourriel(""); }
+  };
+
+  return (
+    <div className="grid-main">
+      <div className="stack">
+        {recues.some((d) => d.statut === "en_attente") && (
+          <section className="card">
+            <div className="card-head"><h2 className="h3">Demandes à payer</h2></div>
+            <div className="list">{recues.filter((d) => d.statut === "en_attente").map((d) => (
+              <div key={d.id} className="list-item">
+                <span className="pastille brand"><Icon name="demande" size={18} /></span>
+                <span className="info"><strong>{d.demandeur_nom} vous demande {fmt(d.montant)}</strong><span className="xs muted">{fmtDateTime(d.created_at)}{d.message ? ` · « ${d.message} »` : ""}</span></span>
+                <span className="row" style={{ gap: 6 }}>
+                  <button className="btn xs" onClick={() => setPayer(d)}>Payer</button>
+                  <button className="btn ghost xs" onClick={() => { if (confirm(`Refuser la demande de ${d.demandeur_nom} ?`)) run("refuser_demande", { p_id: d.id }, { success: "Demande refusée" }); }}>Refuser</button>
+                </span>
+              </div>
+            ))}</div>
+          </section>
+        )}
+        <section className="card">
+          <h2 className="h3" style={{ marginBottom: 12 }}>Demander de l’argent</h2>
+          <form className="form" onSubmit={demander}>
+            <div className="field"><label htmlFor="dc">À qui</label>
+              <div className="input"><Icon name="profil" size={18} /><select id="dc" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                {contacts.map((x) => <option key={x.id} value={x.id}>{x.nom} — {x.courriel}</option>)}
+                <option value="nouveau">+ Nouvelle personne</option>
+              </select></div></div>
+            {!c && (
+              <div className="form-row two">
+                <div className="field"><label htmlFor="dn">Nom</label><div className="input"><input id="dn" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Julie Gagnon" /></div></div>
+                <div className="field"><label htmlFor="de2">Courriel</label><div className="input"><input id="de2" type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} placeholder="julie@courriel.ca" /></div></div>
+              </div>
+            )}
+            <div className="form-row two">
+              <div className="field"><label htmlFor="dm">Montant</label><MoneyInput id="dm" value={montant} onChange={setMontant} /></div>
+              <div className="field"><label htmlFor="dv">Déposer dans</label><div className="input"><select id="dv" value={vers} onChange={(e) => setVers(e.target.value)}>{comptes.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></div></div>
+            </div>
+            <div className="field"><label htmlFor="dmsg">Message</label><div className="input"><input id="dmsg" maxLength={140} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex. : Ta part du souper" /></div></div>
+            {erreur && (m > 0 || nom || courriel) && <div className="alert"><Icon name="alerte" size={18} />{erreur}</div>}
+            <button className="btn block" disabled={!!erreur || m <= 0 || loading}>{loading ? "Envoi…" : m > 0 ? `Demander ${fmt(m)}` : "Demander"}</button>
+          </form>
+        </section>
+      </div>
+      <section className="card" style={{ alignSelf: "start" }}>
+        <div className="card-head"><h2 className="h3">Historique des demandes</h2></div>
+        {![...envoyees, ...recues.filter((d) => d.statut !== "en_attente")].length ? <Empty icon="demande" title="Aucune demande">Demandez à un ami de vous rembourser en quelques secondes.</Empty> : (
+          <div className="list">{[...envoyees, ...recues.filter((d) => d.statut !== "en_attente")].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => {
+            const moi = d.demandeur_id === uid;
+            return (
+              <div key={d.id} className="list-item">
+                <span className="info"><strong>{moi ? `À ${d.destinataire_nom}` : `De ${d.demandeur_nom}`}</strong><span className="xs muted">{fmtDateTime(d.created_at)}{d.message ? ` · « ${d.message} »` : ""}</span></span>
+                <span style={{ display: "grid", gap: 4, justifyItems: "end" }}>
+                  <span className="amount">{fmt(d.montant)}</span>
+                  <span className="row" style={{ gap: 6 }}>
+                    <span className={`chip ${STATUT_D[d.statut][1]}`}>{STATUT_D[d.statut][0]}</span>
+                    {moi && d.statut === "en_attente" && <button className="btn ghost xs" onClick={() => run("annuler_demande", { p_id: d.id }, { success: "Demande annulée" })}>Annuler</button>}
+                  </span>
+                </span>
+              </div>
+            );
+          })}</div>
+        )}
+      </section>
+
+      <Modal open={!!payer} onClose={() => setPayer(null)} title="Payer la demande">
+        {payer && (
+          <form className="form" onSubmit={async (e) => { e.preventDefault(); const { data } = await run("payer_demande", { p_id: payer.id, p_de: de }, { success: `${fmt(payer.montant)} envoyés à ${payer.demandeur_nom}` }); if (data) setPayer(null); }}>
+            <div className="recap"><div><span>À</span><span>{payer.demandeur_nom}</span></div>{payer.message && <div><span>Message</span><span>{payer.message}</span></div>}<div><span>Montant</span><span className="amount">{fmt(payer.montant)}</span></div></div>
+            <div className="field"><label htmlFor="pd">Depuis</label><div className="input"><select id="pd" value={de} onChange={(e) => setDe(e.target.value)}>{comptes.map((x) => <option key={x.id} value={x.id}>{x.nom} — {fmt(x.solde)}</option>)}</select></div></div>
+            <button className="btn block" disabled={loading}>{loading ? "Envoi…" : `Payer ${fmt(payer.montant)}`}</button>
+          </form>
+        )}
+      </Modal>
+    </div>
   );
 }

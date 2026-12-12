@@ -253,3 +253,23 @@ button.list-item:hover strong, a.list-item:hover strong { color: var(--brand); }
   body { background: #fff; color: #000; }
   .card { border: 0; padding: 0; }
 }
+
+/* ---------- Budget ---------- */
+.donut { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.donut > div { width: 92px; height: 92px; border-radius: 50%; background: var(--surface); display: grid; place-content: center; text-align: center; gap: 1px; }
+.donut strong { font-size: 13.5px; }
+.budget-row { border-top: 1px solid var(--border); }
+.budget-row:first-child { border-top: 0; }
+.budget-row > .list-item { border-top: 0; }
+.budget-detail { padding: 2px 0 12px 50px; display: grid; }
+.budget-detail a:hover span:first-child { color: var(--brand); }
+.icon-choice { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); background: var(--surface); }
+.icon-choice.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+/* ---------- Dépôt de chèque ---------- */
+.cheque-photo { position: relative; aspect-ratio: 2.2; border: 1.5px dashed var(--border); border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; padding: 10px; text-align: center; transition: border-color .15s; }
+.cheque-photo:hover { border-color: var(--brand); }
+.cheque-photo.on { border-style: solid; border-color: var(--brand); padding: 0; }
+.cheque-photo img { width: 100%; height: 100%; object-fit: cover; }
+.demo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); font-size: 13.5px; font-weight: 600; }
+.demo-bar span { flex: 1; min-width: 200px; }

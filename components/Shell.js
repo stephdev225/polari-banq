@@ -31,8 +31,13 @@ const NAV = [
   { href: "/virements", label: "Virements", icon: "envoyer" },
   { href: "/interac", label: "Virement Interac", icon: "courriel" },
   { href: "/factures", label: "Factures", icon: "note" },
+  { href: "/depot", label: "Dépôt de chèque", icon: "camera" },
   { href: "/cartes", label: "Cartes", icon: "carte" },
   { href: "/releves", label: "Relevés", icon: "doc" },
+];
+const NAV_PLAN = [
+  { href: "/budget", label: "Budget", icon: "tarte" },
+  { href: "/objectifs", label: "Objectifs d’épargne", icon: "cible" },
 ];
 const NAV2 = [
   { href: "/notifications", label: "Notifications", icon: "cloche" },
@@ -51,7 +56,7 @@ const active = (path, href) => (href === "/" ? path === "/" : path === href || p
 
 const IDLE_MS = 10 * 60 * 1000, WARN_MS = 60 * 1000;
 
-export default function Shell({ profile, unread = 0, children }) {
+export default function Shell({ profile, unread = 0, demo = false, staff = false, children }) {
   const path = usePathname() || "/";
   const router = useRouter();
   const [theme, setTheme] = useTheme();
@@ -107,6 +112,14 @@ export default function Shell({ profile, unread = 0, children }) {
             </Link>
           ))}
         </nav>
+        <p className="side-label">PLANIFIER</p>
+        <nav style={{ display: "grid", gap: 2 }}>
+          {NAV_PLAN.map((n) => (
+            <Link key={n.href} href={n.href} className={`side-link ${active(path, n.href) ? "active" : ""}`}>
+              <Icon name={n.icon} size={19} />{n.label}
+            </Link>
+          ))}
+        </nav>
         <p className="side-label">MON ESPACE</p>
         <nav style={{ display: "grid", gap: 2 }}>
           {NAV2.map((n) => (
@@ -117,6 +130,7 @@ export default function Shell({ profile, unread = 0, children }) {
           ))}
         </nav>
         <div className="side-foot">
+          {staff && <Link href="/admin" className="side-link"><Icon name="equipe" size={19} />Espace employé</Link>}
           <button className="side-link" onClick={() => logout()}><Icon name="sortie" size={19} />Se déconnecter</button>
         </div>
       </aside>
@@ -143,7 +157,7 @@ export default function Shell({ profile, unread = 0, children }) {
             <div className="menu" role="menu">
               <div className="menu-head">
                 <strong>{nomComplet(profile)}</strong>
-                <div className="xs muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{profile?.courriel}</div>
+                <div className="xs muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{demo ? "Compte de démonstration" : profile?.courriel}</div>
               </div>
               <Link href="/profil" role="menuitem"><Icon name="profil" size={17} />Mon profil</Link>
               <Link href="/securite" role="menuitem"><Icon name="empreinte" size={17} />Sécurité et Face ID</Link>
@@ -154,7 +168,15 @@ export default function Shell({ profile, unread = 0, children }) {
         </div>
       </header>
 
-      <main className="main"><div className="inner">{children}</div>
+      <main className="main"><div className="inner">
+        {demo && (
+          <div className="demo-bar no-print">
+            <Icon name="eclair" size={17} />
+            <span>Mode démo : explorez librement, tout fonctionne. Ce compte s’efface après 24 h.</span>
+            <Link href="/inscription" onClick={() => supabaseBrowser().auth.signOut()} className="link">Ouvrir un vrai compte</Link>
+          </div>
+        )}
+        {children}</div>
         <p className="foot-note">Polari Banq · projet de démonstration de portfolio — les fonds affichés sont fictifs.</p>
       </main>
 

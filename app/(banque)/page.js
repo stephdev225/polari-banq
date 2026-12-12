@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Icon from "@/components/Icon";
-import { AccountRow, TxRow, FluxChart, fluxParMois } from "@/components/bank";
+import { AccountRow, TxRow, FluxChart, fluxParMois, Gauge } from "@/components/bank";
 import { requireUser } from "@/lib/supabase/server";
-import { fmt, fmtDate } from "@/lib/format";
+import { fmt, fmtDate, DEPENSES, debutMois } from "@/lib/format";
 
 export const metadata = { title: "Accueil" };
 
@@ -14,13 +14,17 @@ const salutation = () => {
 export default async function Accueil() {
   const { supabase, user } = await requireUser();
   const depuis = new Date(); depuis.setMonth(depuis.getMonth() - 6); depuis.setDate(1);
-  const [{ data: profile }, { data: comptes }, { data: recentes }, { data: hist }, { data: interac }, { data: programmes }] = await Promise.all([
+  const [{ data: profile }, { data: comptes }, { data: recentes }, { data: hist }, { data: interac }, { data: programmes }, { data: budgets }, { data: depMois }, { data: objectifs }, { data: demandes }] = await Promise.all([
     supabase.from("profiles").select("prenom").eq("id", user.id).single(),
     supabase.from("accounts").select("*").eq("ouvert", true).order("created_at"),
     supabase.from("transactions").select("*, accounts(nom)").order("created_at", { ascending: false }).limit(7),
     supabase.from("transactions").select("montant, type, created_at, account_id").gte("created_at", depuis.toISOString()),
     supabase.from("interac_transfers").select("id, montant, expediteur_nom").eq("destinataire_id", user.id).eq("statut", "en_attente"),
     supabase.from("scheduled_payments").select("id, montant, date_paiement, payees(nom)").eq("statut", "programme").order("date_paiement").limit(3),
+    supabase.from("budgets").select("categorie, limite"),
+    supabase.from("transactions").select("montant, categorie").lt("montant", 0).in("type", DEPENSES).gte("created_at", debutMois()),
+    supabase.from("goals").select("id, nom, icone, montant, cible").order("created_at").limit(3),
+    supabase.from("interac_requests").select("id").eq("destinataire_id", user.id).eq("statut", "en_attente"),
   ]);
 
   const bancaires = (comptes || []).filter((a) => a.type !== "credit");
@@ -29,6 +33,11 @@ export default async function Accueil() {
   const dette = credits.reduce((s, a) => s + Math.abs(Math.min(0, Number(a.solde))), 0);
   const flux = fluxParMois(hist || []);
   const moisCourant = flux[flux.length - 1];
+  const parCat = {};
+  for (const t of depMois || []) parCat[t.categorie] = (parCat[t.categorie] || 0) + Math.abs(Number(t.montant));
+  const totBudget = (budgets || []).reduce((s, b) => s + Number(b.limite), 0);
+  const totDepBudget = (budgets || []).reduce((s, b) => s + (parCat[b.categorie] || 0), 0);
+  const topBudgets = (budgets || []).map((b) => ({ ...b, dep: parCat[b.categorie] || 0 })).sort((a, b) => b.dep / b.limite - a.dep / a.limite).slice(0, 3);
 
   return (
     <div className="stack" style={{ gap: 18 }}>
@@ -48,6 +57,14 @@ export default async function Accueil() {
         </Link>
       )}
 
+      {(demandes || []).length > 0 && (
+        <Link href="/interac?onglet=demandes" className="alert warn" style={{ alignItems: "center" }}>
+          <Icon name="demande" size={20} />
+          <span style={{ flex: 1 }}><strong>{demandes.length} demande{demandes.length > 1 ? "s" : ""} d’argent à payer</strong></span>
+          <Icon name="chevron" size={18} />
+        </Link>
+      )}
+
       <div className="hero">
         <div className="total-card">
           <span className="small" style={{ opacity: .8 }}>Avoir total dans vos comptes</span>
@@ -61,7 +78,7 @@ export default async function Accueil() {
           <Link href="/virements"><span className="ic"><Icon name="envoyer" size={20} /></span>Virer</Link>
           <Link href="/interac"><span className="ic"><Icon name="courriel" size={20} /></span>Interac</Link>
           <Link href="/factures"><span className="ic"><Icon name="note" size={20} /></span>Payer</Link>
-          <Link href="/cartes"><span className="ic"><Icon name="carte" size={20} /></span>Cartes</Link>
+          <Link href="/depot"><span className="ic"><Icon name="camera" size={20} /></span>Déposer</Link>
         </div>
       </div>
 
@@ -87,6 +104,31 @@ export default async function Accueil() {
           <section className="card" aria-labelledby="t-flux">
             <div className="card-head wrap"><h2 id="t-flux" className="h3">Entrées et sorties</h2><div className="legend"><span><i />Entrées</span><span><i className="soft" />Sorties</span></div></div>
             <FluxChart data={flux} />
+          </section>
+          <section className="card" aria-labelledby="t-budget">
+            <div className="card-head"><h2 id="t-budget" className="h3">Budget du mois</h2><Link href="/budget" className="link">Détails</Link></div>
+            {totBudget > 0 ? (
+              <div className="stack" style={{ gap: 12 }}>
+                <div><div className="row between small"><span className="muted">{fmt(totDepBudget)} sur {fmt(totBudget)}</span><strong>{Math.round((totDepBudget / totBudget) * 100)} %</strong></div><div style={{ marginTop: 6 }}><Gauge pct={(totDepBudget / totBudget) * 100} /></div></div>
+                {topBudgets.map((b) => (
+                  <div key={b.categorie} className="row between small"><span>{b.categorie}</span><span className={b.dep > b.limite ? "danger strong" : "muted"}>{fmt(b.dep)} / {fmt(b.limite)}</span></div>
+                ))}
+              </div>
+            ) : <p className="small muted">Aucun budget. <Link href="/budget" className="link">Créer un budget</Link></p>}
+          </section>
+          <section className="card" aria-labelledby="t-obj">
+            <div className="card-head"><h2 id="t-obj" className="h3">Objectifs d’épargne</h2><Link href="/objectifs" className="link">Gérer</Link></div>
+            {(objectifs || []).length ? (
+              <div className="stack" style={{ gap: 12 }}>{objectifs.map((g) => (
+                <Link key={g.id} href="/objectifs" className="row" style={{ gap: 10 }}>
+                  <span className="pastille sm brand"><Icon name={g.icone} size={16} /></span>
+                  <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 5 }}>
+                    <span className="row between small"><strong>{g.nom}</strong><span className="muted">{fmt(g.montant)} / {fmt(g.cible)}</span></span>
+                    <Gauge pct={(g.montant / g.cible) * 100} warn={false} />
+                  </span>
+                </Link>
+              ))}</div>
+            ) : <p className="small muted">Aucun objectif. <Link href="/objectifs" className="link">En créer un</Link></p>}
           </section>
           <section className="card" aria-labelledby="t-prog">
             <div className="card-head"><h2 id="t-prog" className="h3">Paiements à venir</h2><Link href="/factures" className="link">Gérer</Link></div>

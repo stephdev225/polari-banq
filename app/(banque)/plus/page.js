@@ -6,7 +6,8 @@ import LogoutButton from "./LogoutButton";
 export const metadata = { title: "Plus" };
 
 const LIENS = [
-  ["Bancaire", [["/interac", "courriel", "Virement Interac"], ["/cartes", "carte", "Mes cartes"], ["/releves", "doc", "Relevés de compte"], ["/transactions", "recherche", "Rechercher une transaction"], ["/comptes/ouvrir", "plus", "Ouvrir un compte"]]],
+  ["Bancaire", [["/interac", "courriel", "Virement Interac"], ["/interac?onglet=demandes", "demande", "Demander de l’argent"], ["/depot", "camera", "Dépôt de chèque"], ["/cartes", "carte", "Mes cartes"], ["/releves", "doc", "Relevés de compte"], ["/transactions", "recherche", "Rechercher une transaction"], ["/comptes/ouvrir", "plus", "Ouvrir un compte"]]],
+  ["Planifier", [["/budget", "tarte", "Budget du mois"], ["/objectifs", "cible", "Objectifs d’épargne"]]],
   ["Mon espace", [["/notifications", "cloche", "Notifications"], ["/profil", "profil", "Mon profil"], ["/securite", "empreinte", "Sécurité et Face ID"], ["/parametres", "aide", "Paramètres"]]],
 ];
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Icon, { Star } from "./Icon";
-import { fmt, fmtSigned, fmtDate, iconCategorie, iconCompte, disponible, typeCompte } from "@/lib/format";
+import { fmt, fmtSigned, fmtDate, iconCategorie, iconCompte, disponible, typeCompte, statutTx } from "@/lib/format";
 
 export function AccountRow({ a }) {
   const credit = a.type === "credit";
@@ -27,7 +27,7 @@ export function TxRow({ t, compte }) {
       <span className="pastille"><Icon name={iconCategorie(t.categorie)} size={18} /></span>
       <span className="info">
         <strong>{t.description}</strong>
-        <span className="xs muted">{t.categorie} · {fmtDate(t.created_at, { day: "numeric", month: "short" })}{compte ? ` · ${compte}` : ""}{t.statut !== "complete" ? " · En attente" : ""}</span>
+        <span className="xs muted">{t.categorie} · {fmtDate(t.created_at, { day: "numeric", month: "short" })}{compte ? ` · ${compte}` : ""}{statutTx[t.statut] ? ` · ${statutTx[t.statut]}` : ""}</span>
       </span>
       <span className={`amount ${inc ? "brand" : ""}`}>{fmtSigned(t.montant)}</span>
     </Link>
@@ -77,7 +77,7 @@ export function fluxParMois(txs, n = 6) {
     mois.push({ cle: `${d.getFullYear()}-${d.getMonth()}`, mois: new Intl.DateTimeFormat("fr-CA", { month: "short" }).format(d).replace(".", ""), entrees: 0, sorties: 0 });
   }
   for (const t of txs) {
-    if (["virement", "paiement", "interac_annule"].includes(t.type)) continue;
+    if (["virement", "paiement", "interac_annule", "remboursement"].includes(t.type)) continue;
     const d = new Date(t.created_at);
     const m = mois.find((x) => x.cle === `${d.getFullYear()}-${d.getMonth()}`);
     if (!m) continue;
