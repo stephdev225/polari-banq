@@ -12,8 +12,8 @@ export default async function Securite({ searchParams }) {
   return (
     <>
       <BackLink />
-      <PageHead title="Sécurité" sub="Face ID, mot de passe et appareils connectés." />
-      <SecuriteClient courriel={user.email} sessions={sessions || []} bienvenue={!!sp.bienvenue} derniereConnexion={user.last_sign_in_at} />
+      <PageHead title="Sécurité" sub="Face ID, double authentification, mot de passe et appareils connectés." />
+      <SecuriteClient courriel={user.email} sessions={sessions || []} bienvenue={!!sp.bienvenue} derniereConnexion={user.last_sign_in_at} demo={!!user.is_anonymous} />
     </>
   );
 }

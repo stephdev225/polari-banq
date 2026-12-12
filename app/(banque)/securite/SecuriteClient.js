@@ -5,6 +5,7 @@ import Icon from "@/components/Icon";
 import { Modal, PasswordMeter, useToast } from "@/components/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { fmtDateTime, motDePasseValide } from "@/lib/format";
+import DeuxEtapes from "./DeuxEtapes";
 
 const appareil = (ua = "") => {
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Appareil";
@@ -12,7 +13,7 @@ const appareil = (ua = "") => {
   return [os, nav].filter(Boolean).join(" · ");
 };
 
-export default function SecuriteClient({ courriel, sessions, bienvenue, derniereConnexion }) {
+export default function SecuriteClient({ courriel, sessions, bienvenue, derniereConnexion, demo }) {
   const toast = useToast();
   const router = useRouter();
   const sb = supabaseBrowser();
@@ -113,13 +114,16 @@ export default function SecuriteClient({ courriel, sessions, bienvenue, derniere
             <div style={{ flex: 1 }}><h2 className="h3">Mot de passe</h2><p className="small muted">Changez-le régulièrement et ne le réutilisez nulle part.</p></div>
           </div>
           <div className="recap">
-            <div><span>Identifiant</span><span style={{ wordBreak: "break-all" }}>{courriel}</span></div>
+            <div><span>Identifiant</span><span style={{ wordBreak: "break-all" }}>{courriel || "Compte démo"}</span></div>
             {derniereConnexion && <div><span>Dernière connexion</span><span>{fmtDateTime(derniereConnexion)}</span></div>}
           </div>
-          <button className="btn ghost block" onClick={() => setMdpModal(true)}><Icon name="modifier" size={16} />Changer le mot de passe</button>
+          {demo ? <div className="alert info"><Icon name="aide" size={18} />Le compte démo n’a pas de mot de passe.</div>
+            : <button className="btn ghost block" onClick={() => setMdpModal(true)}><Icon name="modifier" size={16} />Changer le mot de passe</button>}
           <div className="alert info"><Icon name="horloge" size={18} />Déconnexion automatique après 10 minutes d’inactivité.</div>
         </section>
       </div>
+
+      <DeuxEtapes demo={demo} />
 
       <section className="card">
         <div className="card-head wrap">

@@ -24,7 +24,13 @@ function Form() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(null);
 
-  const go = () => { router.replace(suite.startsWith("/") ? suite : "/"); router.refresh(); };
+  const go = async () => {
+    const cible = suite.startsWith("/") ? suite : "/";
+    const { data } = await supabaseBrowser().auth.mfa.getAuthenticatorAssuranceLevel();
+    if (data?.nextLevel === "aal2" && data?.currentLevel !== "aal2") router.replace(`/verification?suite=${encodeURIComponent(cible)}`);
+    else router.replace(cible);
+    router.refresh();
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -59,7 +65,7 @@ function Form() {
 
   return (
     <div className="auth-card">
-      <Logo href="/connexion" />
+      <Logo href="/bienvenue" />
       <div>
         <h1 className="h1">Connexion</h1>
         <p className="muted">Accédez à vos comptes en toute sécurité.</p>
@@ -87,6 +93,11 @@ function Form() {
         {err && <div className="alert" role="alert"><Icon name="alerte" size={18} />{err}</div>}
         <button className="btn ghost block" type="submit" disabled={!!busy}>{busy === "mdp" ? "Connexion…" : "Se connecter"}</button>
       </form>
+      <Link href={`/demo?suite=${encodeURIComponent(suite)}`} className="demo-cta">
+        <span className="pastille sm brand"><Icon name="eclair" size={16} /></span>
+        <span style={{ flex: 1 }}><strong>Essayer la démo</strong><br /><span className="xs muted">Sans inscription · compte fictif prêt en 2 secondes</span></span>
+        <Icon name="chevron" size={17} className="muted" />
+      </Link>
       <p className="small muted" style={{ textAlign: "center" }}>Nouveau client ? <Link href="/inscription" className="link">Ouvrir un compte en 2 minutes</Link></p>
     </div>
   );

@@ -173,7 +173,7 @@ export default function Shell({ profile, unread = 0, demo = false, staff = false
           <div className="demo-bar no-print">
             <Icon name="eclair" size={17} />
             <span>Mode démo : explorez librement, tout fonctionne. Ce compte s’efface après 24 h.</span>
-            <Link href="/inscription" onClick={() => supabaseBrowser().auth.signOut()} className="link">Ouvrir un vrai compte</Link>
+            <button className="link" onClick={async () => { await supabaseBrowser().auth.signOut(); router.replace("/inscription"); router.refresh(); }}>Ouvrir un vrai compte</button>
           </div>
         )}
         {children}</div>
